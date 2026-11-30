@@ -132,11 +132,18 @@ def draw_worlds():
 
 
 def build(strategy, condition, data_root, dry_run=False, single_ligand=False,
-          n_genes_list=N_GENES_LIST, n_cells_list=N_CELLS_LIST):
+          n_genes_list=N_GENES_LIST, n_cells_list=N_CELLS_LIST,
+          stoichiometry="multinomial"):
     """The runs for one arm, after the pre-flight budget check.
 
     single_ligand: every sniff holds exactly one ligand (P(2 or more) ~ 5e-7),
     instead of a mixture with mu_ligands_per_source drawn per world.
+
+    stoichiometry: how a cell's abundance is split over the receptors its genes
+    allow. "multinomial" is random assembly, which concentrates abundance on the
+    balanced compositions. "uniform" gives every receptor type the same amount.
+    Ignored on the homomer path, which states its repertoire outright and is
+    uniform by construction.
     """
     rows = design(strategy, n_genes_list, n_cells_list)
     worlds = draw_worlds()
@@ -155,7 +162,7 @@ def build(strategy, condition, data_root, dry_run=False, single_ligand=False,
         epochs=EPOCHS, lr=LR, batch_size=BATCH_SIZE,
         test_batch_size=TEST_BATCH_SIZE,
         eval_chunk_size=EVAL_CHUNK_SIZE, per_epoch_measure=False,
-        cell_stoichiometry="multinomial", cell_pool_chunk=CELL_POOL_CHUNK,
+        cell_stoichiometry=stoichiometry, cell_pool_chunk=CELL_POOL_CHUNK,
         recompute_backward=True,
     )
     axes = dict(
@@ -197,7 +204,8 @@ def build(strategy, condition, data_root, dry_run=False, single_ligand=False,
 
 
 def _report(strategy, condition, rows, runs):
-    print(f"\n{strategy}/{condition}: {len(runs)} runs, {WORLDS} world(s)\n")
+    print(f"\n{strategy}/{condition}: {len(runs)} runs, {WORLDS} world(s), "
+          f"stoichiometry={runs[0].cell_stoichiometry}\n")
     print(f"  {'w':>2} {'G':>2} {'C':>4} {'target':>7} {'realised':>9} "
           f"{'types':>6} {'seen':>6} {'states':>8} {'D':>3} {'L':>4} {'mu':>5}")
     for row, run in zip(rows, runs):

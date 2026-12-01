@@ -62,13 +62,14 @@ retraining.
 `--dry_run` costs nothing and prints the grid, the batch sizes and, where a
 task has one, what the closed form expects. Use it first.
 
-## The six tasks
+## The seven tasks
 
 | task | question | arms |
 |---|---|---|
 | `fig1` | does splitting a gene budget into more receptors buy information? | `train_heteromers` |
 | `fig2` | does information keep rising as a cell expresses more genes? | 4: {complete, bernoulli} x {heteromers, homomers} |
 | `fig3` | can the MI maximum be moved by changing `k_sub`? | `train_k2`, `train_k3`, `train_k5` |
+| `peak` | why does cell MI peak in genes per cell? MI_cell = MI_pool - L | `train_heteromers`, `train_homomers`, `train_receptors` |
 | `analytic_baseline` | does the closed form hold for `R <= D`? | `train_sweep_R` |
 | `large_R` | what happens past `R = D`, where counting takes over? | `train_sweep` |
 | `two_families` | does an array facing two distant families split in two? | `train_sweep` |

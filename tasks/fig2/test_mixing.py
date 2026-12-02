@@ -32,7 +32,7 @@ Reported alongside, because mixing alone is not interpretable without a scale:
     between_cells    variance of drive ACROSS cells within a sniff, which is
                      what makes two cells distinguishable in the first place
 
-Writes test_mixing.json beside each run's config, next to test_counting.json and
+Writes test_mixing.json beside each run's config, next to test_nested.json and
 test_kt.json. It touches nothing in estimate/ or train/: delete this one file and
 the JSONs to remove the experiment.
 

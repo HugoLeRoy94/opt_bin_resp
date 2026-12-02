@@ -41,7 +41,6 @@ import time
 
 import numpy as np
 
-from tasks._lib.budget import counting_budget_report
 from tasks._lib.repertoires import (complete_coverage_gene_sets, count_alphabet,
                                     heterogeneous_conc_means)
 from train.config import sweep
@@ -50,10 +49,9 @@ from train.sweep import Sweep
 WORLDS = 1              # raise this for more replicates; nothing else changes
 
 # ─── The design grid ────────────────────────────────────────────────────────
-# C = 30, matching fig2. The original design said 50, but H(K|X) is a sum over
-# cells so the counting budget grows close to exponentially in C: at C = 50 the
-# pre-flight projects 0.26 bits of bias at 2^26, over the 0.2 limit, while
-# C = 30 projects 0.03. Matching fig2 also makes the two figures comparable.
+# C = 30, matching fig2, so the two figures are comparable. The original design
+# said 50, left out because the former estimator, sampled counting, could not
+# resolve it.
 N_GENES = 5
 N_CELLS = 30
 GENES_PER_CELL = (1, 2, 3, 4, 5)
@@ -70,13 +68,12 @@ CONC_SPAN = 1.0
 CONC_STD = 1.0
 
 MI = "kt"
-MEASUREMENTS = ("grouped_counting",)   # per-epoch only; see test_*.py
+MEASUREMENTS = ("mutual_information_kt",)   # per-epoch only; see test_*.py
 
 EPOCHS = 5000
 LR = 1e-2
 BATCH_SIZE = 4096
 TEST_BATCH_SIZE = 4096
-COUNTING_BATCH = 2 ** 26               # what test_counting.py will use
 EVAL_CHUNK_SIZE = 512
 TEMPERATURE = 0.05
 EMAX = 10.0             # fixed E_max, natural-log units
@@ -111,7 +108,6 @@ def draw_worlds():
 def build(k_sub, dry_run=False):
     rows = design()
     worlds = draw_worlds()
-    counting_budget_report(rows, COUNTING_BATCH)
 
     base = dict(
         n_families=N_FAMILIES, average_family_distance=FAMILY_DIST,

@@ -122,11 +122,13 @@ What it changes:
 Group probability $p_{bj}$ is the mean of its cells' $A_{bc}$ (`CellGrouping.probabilities`).
 The mean leaves values unchanged and spreads gradients evenly over copies. With all
 cells distinct, grouping is a no-op. It is used by `grouped=True` objectives
-(`pipeline.md` §4) and by the `grouped_information` and `grouped_counting` measurements,
-whatever the objective. `Config` rejects all of them outside cell mode.
+(`pipeline.md` §4) and by the `grouped_information` measurement, whatever the
+objective. `Config` rejects both outside cell mode.
 `cell_grouped_max_states` (default 65536) bounds $Q$ for exact enumeration only.
 Independent sampling yields few repeated gene sets, so $Q$ is often far above it. Then
-use `mi="kt"`, `grouped=True` and `grouped_counting`.
+use `mi="kt"`, `grouped=True`, and measure with nested Monte Carlo
+(`tasks/_lib/measure.py::measure_nested_run`, keys in `doc/theory/04_discrete_information.md`).
+It works on the labeled cells and needs no grouping, since $I(X;Y)=I(X;\mathbf K)$.
 
 **Grouped measurement keys.**
 
@@ -138,13 +140,5 @@ use `mi="kt"`, `grouped=True` and `grouped_counting`.
 | `response_entropy_grouped`, `conditional_entropy_response_grouped` | $H(\mathbf K)+D$, $H(\mathbf K\mid X)+D$ |
 | `mutual_information_grouped` | $H(\mathbf K) - H(\mathbf K\mid X)$ |
 | `grouped_n_groups`, `grouped_n_states`, `grouped_count_entropy_upper` | $J$, $Q$, $\log_2 Q$ |
-| `grouped_count_entropy_counting_{plugin,mm}` | sampled $H(\mathbf K)$, plug-in or MM (Miller-Madow) |
-| `grouped_count_conditional_entropy_counting` | analytic $H(\mathbf K\mid X)$, batch mean |
-| `grouped_label_entropy_counting` | $D = H(Y\mid X) - H(\mathbf K\mid X)$ |
-| `response_entropy_grouped_counting_{plugin,mm}`, `conditional_entropy_response_grouped_counting` | sampled $H(\mathbf K)+D$, analytic $H(Y\mid X)$ |
-| `mutual_information_grouped_counting_{plugin,mm}` | sampled $H(\mathbf K)$ minus $H(\mathbf K\mid X)$ |
-| `grouped_counting_{K_hat,unique_fraction,missing_mass,samples,log2B}` | distinct $\mathbf K$ seen $U$, $U/n$, GT (Good-Turing) $f_1/n$, $n$, $\log_2 n$ |
 
-Exact keys come from `GroupedCellMutualInformationLoss.metrics_from_statistics`, counting
-keys from `estimate/grouping.py::GroupedResponseCounter.metrics`. Binomial supports have
-$C + J$ entries (`support_counts`), so counting never allocates the $Q$ states.
+Keys come from `GroupedCellMutualInformationLoss.metrics_from_statistics`.

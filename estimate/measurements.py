@@ -56,5 +56,4 @@ MEASUREMENTS = frozenset({
     "mutual_information_kt_upper",   # KT upper bound on I(Y;X)
     "codeword_entropy",              # thresholded outputs, counted
     "grouped_information",           # exact count enumeration, cells
-    "grouped_counting",              # sampled group counts, cells
 })

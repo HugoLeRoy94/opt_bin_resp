@@ -34,7 +34,10 @@ A measurement pass runs once and can be as large as memory allows.
 
 Defaults in the test scripts: KT passes use $2^{13}$ with chunk 2048. Hard and sampled
 codeword counting use $2^{18}$ (`analytic_baseline`, `large_R`) or $2^{21}$
-(`two_families`) with chunk 4096. `grouped_counting` uses $2^{26}$ with chunk 512.
+(`two_families`) with chunk 4096. Nested Monte Carlo
+(`tasks/_lib/measure.py::measure_nested_run`) uses $N = 2^{20}$ inner and
+$M = 2^{14}$ outer sniffs, drawn in chunks of 1024. It holds the $(N, C)$ inner
+firing probabilities and a $(128, N)$ block of $\log P(y_i\mid x_j)$ in float64.
 
 ---
 
@@ -146,7 +149,6 @@ sniffs under `no_grad`, so $B_{\rm eval}$ is not limited by one forward pass. Wh
 |---|---|
 | KT bounds | all activities, $(B_{\rm eval}, N)$ float32 on the GPU, $J$ columns when grouped KT is the loss |
 | `codeword_entropy` | boolean codes $(B_{\rm eval}, N)$ on the CPU |
-| `grouped_counting` | the `SymbolCounter` table |
 | `grouped_information` | a $Q$-entry probability sum |
 
 KT evaluation tiles with `EVAL_TILE = 2048`, the binding term being the
@@ -162,12 +164,12 @@ statistical cap. KT time is $O(B_{\rm eval}^2 N)$ even when memory fits.
 
 ## Counting memory
 
-`estimate/counting.py::SymbolCounter`, used by `grouped_counting`
-(`estimate/grouping.py::GroupedResponseCounter`).
+`estimate/counting.py::SymbolCounter`, used to stream codeword counts
+(e.g. `tasks/dilution/test.py::measure_pool`).
 
 - **Packing.** Given per-column radices, columns are packed into int64 words while the
   radix product stays below $2^{62}$ (`_word_plan`). Binary columns: 61 per word.
-  Grouped counts (radices $n_j + 1$) usually fit one word. Packing runs on the
+  Packing runs on the
   symbols' device, so $8W$ bytes per observation cross to the CPU for $W$ words.
 - **Reduction.** A stable argsort per word, least significant first, then segment
   sums (`_unique_counts`). The code comment measures about 40 bytes per row, against

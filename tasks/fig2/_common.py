@@ -23,7 +23,6 @@ import time
 
 import numpy as np
 
-from tasks._lib.budget import counting_budget_report
 from tasks._lib.repertoires import (bernoulli_gene_sets, complete_coverage_gene_sets_mixed,
                                     count_alphabet, heterogeneous_conc_means, homomers_only)
 from train.config import sweep
@@ -32,9 +31,8 @@ from train.sweep import Sweep
 WORLDS = 1              # raise this for more replicates; nothing else changes
 
 # ─── The design grid ────────────────────────────────────────────────────────
-# C = 50 is deliberately absent. H(K|X) is a sum over cells and reaches ~15 bits
-# at C = 50, needing a budget of 2^30 (about 345 h) to stay under 0.2 bits of
-# bias. The pre-flight below refuses to launch if you put it back.
+# C = 50 was left out because the former estimator, sampled counting, could not
+# resolve it. Nested Monte Carlo has no such limit.
 N_GENES_LIST = (2, 3, 4, 5)
 N_CELLS_LIST = (20, 30)
 GENE_STEP = 0.25
@@ -55,22 +53,17 @@ CONC_SPAN = 1.0                     # log10 mean in +/- 1 -> 2 decades
 CONC_STD = 1.0
 
 # ─── Objective and measurement ──────────────────────────────────────────────
-# kt_mi trains; grouped_counting is the only measurement and already carries
-# MI, H(Y), H(Y|X) and alphabet coverage as ONE estimator family, so
-# MI = H(Y) - H(Y|X) holds exactly.
+# kt_mi trains. The reported numbers come from test_nested.py (MI, H(Y), H(Y|X))
+# and test_kt.py.
 MI = "kt"
 # Recorded during training only when per_epoch_measure is on, which it is not.
-# The reported numbers come from test_counting.py and test_kt.py.
-MEASUREMENTS = ("grouped_counting",)
+MEASUREMENTS = ("mutual_information_kt",)
 
 # ─── Training ───────────────────────────────────────────────────────────────
 EPOCHS = 5000
 LR = 1e-2
 BATCH_SIZE = 4096
 TEST_BATCH_SIZE = 4096
-# Budget the counting pass will use. Not a config field: test_counting.py owns
-# it. Kept here because the pre-flight below has to check the same number.
-FINAL_BATCH_SIZE = 2 ** 26          # 2^20 made C=50 go NEGATIVE
 EVAL_CHUNK_SIZE = 512
 TEMPERATURE = 0.05
 EMAX = 10.0             # fixed E_max, natural-log units
@@ -134,7 +127,7 @@ def draw_worlds():
 def build(strategy, condition, data_root, dry_run=False, single_ligand=False,
           n_genes_list=N_GENES_LIST, n_cells_list=N_CELLS_LIST,
           stoichiometry="multinomial"):
-    """The runs for one arm, after the pre-flight budget check.
+    """The runs for one arm.
 
     single_ligand: every sniff holds exactly one ligand (P(2 or more) ~ 5e-7),
     instead of a mixture with mu_ligands_per_source drawn per world.
@@ -148,9 +141,6 @@ def build(strategy, condition, data_root, dry_run=False, single_ligand=False,
     rows = design(strategy, n_genes_list, n_cells_list)
     worlds = draw_worlds()
     per_world = [w for w in worlds["n_ligands"] for _ in range(len(rows) // WORLDS)]
-
-    # Refuses to launch if sampled counting cannot resolve this design.
-    counting_budget_report(rows, FINAL_BATCH_SIZE)
 
     base = dict(
         n_families=N_FAMILIES, average_family_distance=FAMILY_DIST,

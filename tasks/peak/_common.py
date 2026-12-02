@@ -6,7 +6,7 @@ For every trained cell model
     MI_cell = MI_pool - L
 
 MI_pool  information in the pool receptors read one by one (test_pool.py)
-MI_cell  information in the cells (test_counting.py)
+MI_cell  information in the cells (test_nested.py)
 L        what the cells lose by pooling their receptors
 
 The maximum of MI_cell(g) sits where the slopes of MI_pool(g) and L(g) are equal.
@@ -34,7 +34,6 @@ import time
 import numpy as np
 
 from model.cells import CellArray
-from tasks._lib.budget import counting_budget_report
 from tasks._lib.repertoires import heterogeneous_conc_means, homomers_only
 from tasks.fig2 import _common as fig2
 from train.batching import suggest
@@ -67,7 +66,7 @@ ENV = dict(
 )
 
 CELLS = dict(
-    measurement_fns=("grouped_counting",), epochs=fig2.EPOCHS,
+    measurement_fns=("mutual_information_kt",), epochs=fig2.EPOCHS,
     batch_size=fig2.BATCH_SIZE, test_batch_size=fig2.TEST_BATCH_SIZE,
     eval_chunk_size=fig2.EVAL_CHUNK_SIZE, cell_stoichiometry="multinomial",
     cell_pool_chunk=fig2.CELL_POOL_CHUNK, recompute_backward=True,
@@ -133,8 +132,6 @@ def build(arm, n_worlds=WORLDS, copies=COPIES):
                      batch_size=[b["batch_size"] for b in batches],
                      test_batch_size=[b["test_batch_size"] for b in batches])
     else:
-        # Refuses to launch if sampled counting cannot resolve this design.
-        counting_budget_report(rows, fig2.FINAL_BATCH_SIZE)
         repertoire = ({"cell_gene_sets": [r["gene_sets"] for r in rows]}
                       if arm == "heteromers" else
                       {"cell_receptors": [homomers_only(r["gene_sets"], fig2.K_SUB)
@@ -184,6 +181,6 @@ def cli(arm, doc):
         p.add_argument("--copies", type=int, default=COPIES,
                        help="identical cells per type")
     p.add_argument("--dry_run", action="store_true",
-                   help="print the design and the budget projection, run nothing")
+                   help="print the design, run nothing")
     a = p.parse_args()
     launch(arm, a.data_root, a.dry_run, a.worlds, getattr(a, "copies", COPIES))

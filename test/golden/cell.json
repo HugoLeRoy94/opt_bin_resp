@@ -28,47 +28,5 @@
     ],
     "grouped_count_entropy_upper": [
         5.0
-    ],
-    "grouped_count_entropy_counting_plugin": [
-        3.90586782653433
-    ],
-    "grouped_count_entropy_counting_mm": [
-        4.0523915416246155
-    ],
-    "grouped_count_conditional_entropy_counting": [
-        2.8386454582214355
-    ],
-    "grouped_label_entropy_counting": [
-        1.1920928955078125e-07
-    ],
-    "response_entropy_grouped_counting_plugin": [
-        3.9058679457436196
-    ],
-    "response_entropy_grouped_counting_mm": [
-        4.052391660833905
-    ],
-    "conditional_entropy_response_grouped_counting": [
-        2.838645577430725
-    ],
-    "mutual_information_grouped_counting_plugin": [
-        1.0672223683128945
-    ],
-    "mutual_information_grouped_counting_mm": [
-        1.21374608340318
-    ],
-    "grouped_counting_K_hat": [
-        27
-    ],
-    "grouped_counting_unique_fraction": [
-        0.2109375
-    ],
-    "grouped_counting_missing_mass": [
-        0.0625
-    ],
-    "grouped_counting_samples": [
-        128
-    ],
-    "grouped_counting_log2B": [
-        7.0
     ]
 }

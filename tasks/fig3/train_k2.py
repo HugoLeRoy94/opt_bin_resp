@@ -4,7 +4,7 @@
 The pure-dilution control. At G = 5 the pool is exhausted at 2 genes per
 cell, so everything past g = 2 is dilution with zero pool gain behind it.
 
-Trains and checkpoints only. Measure with tasks.fig3.test_counting and
+Trains and checkpoints only. Measure with tasks.fig3.test_nested and
 tasks.fig3.test_kt.
 
     python -m tasks.fig3.train_k2 --dry_run

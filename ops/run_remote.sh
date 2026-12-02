@@ -9,7 +9,7 @@
 #   ops/run_remote.sh analytic_baseline train_sweep_R
 #   ops/run_remote.sh analytic_baseline train_sweep_R 2 -- --R 2 4 8
 #   ops/run_remote.sh fig2 train_complete_heteromers 1
-#   ops/run_remote.sh fig2 test_counting 0
+#   ops/run_remote.sh fig2 test_nested 0
 #
 # <task> is a directory under tasks/ and <script> a module in it, without .py.
 # Scripts run as `python -m tasks.<task>.<script>` from /app, which is what puts

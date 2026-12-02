@@ -17,6 +17,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data_root", default="data/fig2")
     p.add_argument("--dry_run", action="store_true",
-                   help="print the design and the budget projection, run nothing")
+                   help="print the design, run nothing")
     a = p.parse_args()
     launch("bernoulli", "homomers", a.data_root, a.dry_run)

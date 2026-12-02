@@ -57,8 +57,7 @@ POOL_SAMPLES = 2 ** 23              # receptors thresholded and counted
 POOL_CHUNK = 2 ** 12
 KT_BATCH = 8192
 KT_CHUNK = 2048
-COUNTING_BATCH = 2 ** 26
-COUNTING_CHUNK = 512
+CELL_EVAL_CHUNK = 512
 
 BASE = dict(
     n_genes=G, n_families=1, n_ligands=N_LIGANDS, latent_dim=D_DEFAULT,
@@ -138,7 +137,7 @@ def build(conc_std, sets):
             b = suggest(len(row["cells"]), "kt", n_ligands=N_LIGANDS, k_sub=K_SUB,
                         mem_budget_bytes=budget, recompute_backward=True,
                         n_physics_receptors=row["R"])
-            extra = dict(cell_receptors=row["cells"], eval_chunk_size=COUNTING_CHUNK)
+            extra = dict(cell_receptors=row["cells"], eval_chunk_size=CELL_EVAL_CHUNK)
         configs.append(dict(BASE, conc_std=conc_std, epochs=epochs, tags=tags,
                             batch_size=b["batch_size"],
                             test_batch_size=b["test_batch_size"], **extra))

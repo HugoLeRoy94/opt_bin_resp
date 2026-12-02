@@ -136,9 +136,9 @@ class GroupedCellMutualInformationLoss(ResponseEntropy):
         if self.n_states > max_states:
             raise ValueError(
                 f"Grouped cell alphabet has {self.n_states} states, exceeding "
-                f"cell_grouped_max_states={max_states}. Select mi='kt', grouped=True with "
-                "grouped_counting instead of exact grouped_information, or raise "
-                "the limit after checking memory.")
+                f"cell_grouped_max_states={max_states}. Select mi='kt', grouped=True and "
+                "measure with nested Monte Carlo instead of exact grouped_information, "
+                "or raise the limit after checking memory.")
         radices = sizes + 1
         strides = torch.cat((radices.new_ones(1), radices.cumprod(0)[:-1]))
         states = (torch.arange(self.n_states, device=sizes.device)[:, None]

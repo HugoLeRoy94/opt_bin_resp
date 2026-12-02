@@ -13,8 +13,8 @@ Each world draws its own latent_dim, n_ligands, family_spread and mixture
 sparsity, so the band says how far a conclusion would move in a different
 chemistry. A gap between arms no wider than the bands is not a result.
 
-Everything plotted comes from grouped_counting, one estimator family, so
-MI = H(Y) - H(Y|X) holds exactly rather than approximately.
+Everything plotted comes from nested Monte Carlo (test_nested.py): lines at
+the lower bound, H(Y) = MI + H(Y|X) with H(Y|X) exact.
 """
 import matplotlib.pyplot as plt
 
@@ -22,14 +22,15 @@ from analysis.load import across_replicates, runs
 from analysis.plot import band
 
 GOAL = "fig2"
-MI = "mutual_information_grouped_counting_mm"
-H_Y = "response_entropy_grouped_counting_mm"
-H_YX = "conditional_entropy_response_grouped_counting"
-MISSING = "grouped_counting_missing_mass"
+MI = "mutual_information_nested_lower"
+MI_UP = "mutual_information_nested_upper"
+H_Y = "response_entropy_nested_lower"
+H_YX = "conditional_entropy_response_nested"
 
 G, C = 5, 30              # which array the headline figure is for
 
 frame = runs(GOAL, latest_only=True)
+frame["nested_gap"] = frame[MI_UP] - frame[MI]
 # The sweep directory is named for the script that wrote it, so the arm is its
 # name with the timestamp stripped. Derived rather than tagged, so a run
 # recorded before tags existed still lands on the right curve.
@@ -72,13 +73,12 @@ plt.show()
 
 # %%
 # ── is the estimate trustworthy at every point? ─────────────────────────────
-# Sampled counting underestimates H(Y) when the alphabet outruns the budget.
-# Missing mass is the Good-Turing estimate of probability never sampled: where
-# it rises, the MI above it is biased DOWN and the curve shape is suspect.
+# Nested Monte Carlo upper minus lower bound: near 0 means the inner sample
+# was large enough. Where it opens, the MI line (lower bound) is biased DOWN.
 fig, axes = plt.subplots(1, 2, figsize=(11, 4), sharex=True)
-band(axes[0], panel, "genes_per_cell", MISSING, by="arm")
-axes[0].set(xlabel="genes expressed per cell", ylabel="missing mass",
-            title="probability never sampled")
+band(axes[0], panel, "genes_per_cell", "nested_gap", by="arm")
+axes[0].set(xlabel="genes expressed per cell", ylabel="upper - lower [bits]",
+            title="nested Monte Carlo gap")
 for arm, curve in panel.groupby("arm"):
     axes[1].plot(curve.genes_per_cell, curve.n, "o-", label=arm)
 axes[1].set(xlabel="genes expressed per cell", ylabel="independent worlds, n",

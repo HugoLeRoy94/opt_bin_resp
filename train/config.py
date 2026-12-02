@@ -103,7 +103,7 @@ class Config:
     cell_sampling_seed: Optional[int] = None
     cell_stoichiometry: str = "multinomial"
     cell_pool_chunk: Optional[int] = None
-    # Exact enumeration only. mi='kt' with grouped=True, and grouped_counting, do not use it.
+    # Exact enumeration only. mi='kt' with grouped=True does not use it.
     cell_grouped_max_states: int = 65536
 
     # --- Labels. Descriptive only; nothing in model/, estimate/ or train/ ever
@@ -125,7 +125,7 @@ class Config:
         if self.mi not in ("kt", "shannon"):
             raise ValueError(f"mi must be 'kt' or 'shannon', not {self.mi!r}.")
         wants_grouped = self.grouped or bool(
-            {"grouped_information", "grouped_counting"} & set(self.measurement_fns or ()))
+            {"grouped_information"} & set(self.measurement_fns or ()))
         if wants_grouped and not self.is_cell_mode():
             raise ValueError("Grouping requires cell mode: receptors have "
                              "nothing to group.")

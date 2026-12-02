@@ -53,11 +53,11 @@ Training and measuring are separate steps. Training writes `config.json`,
 `stats.csv` and `final_model.pt` and nothing else. A test script loads those
 checkpoints and writes `test_<label>.json`.
 
-They are separate because the estimators want incompatible budgets. Sampled
-counting needs a batch far above the effective alphabet, which grows with the
-array; KT costs `O(B^2 R)` and wants a modest one. They fail in opposite
-directions, so running both is a cross-check, and re-measuring never means
-retraining.
+They are separate because the estimators want incompatible budgets. Codeword
+counting (hard receptors) needs a batch far above the effective alphabet; nested
+Monte Carlo (cells and receptors, `test_nested.py`) needs many inner sniffs;
+KT costs `O(B^2 R)` and wants a modest one. Running more than one is a
+cross-check, and re-measuring never means retraining.
 
 `--dry_run` costs nothing and prints the grid, the batch sizes and, where a
 task has one, what the closed form expects. Use it first.

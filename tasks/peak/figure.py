@@ -6,6 +6,7 @@ the receptor arm (the best MI of the heteromer pool, read one receptor at a
 time). Right: L = MI_pool - MI_cell. The maximum of MI_cell is where the
 slopes of MI_pool and L are equal.
 
+MI_cell: nested Monte Carlo lower bound (test_nested.py).
 Band: 1 sd across independently drawn worlds.
 """
 import matplotlib.pyplot as plt
@@ -13,7 +14,8 @@ import matplotlib.pyplot as plt
 from analysis.load import across_replicates, runs
 
 GOAL = "peak"
-CELL = "mutual_information_grouped_counting_mm"
+CELL = "mutual_information_nested_lower"
+CELL_UP = "mutual_information_nested_upper"
 POOL = "pool_entropy_mm"
 COLOURS = {"heteromers": "tab:blue", "homomers": "tab:orange", "receptors": "k"}
 
@@ -24,6 +26,8 @@ frame = frame.assign(
 frame["arm"] = frame.sweep_arm.str.replace(r"_x\d+$", "", regex=True)
 if CELL in frame and POOL in frame:
     frame["L"] = frame[POOL] - frame[CELL]
+if CELL in frame and CELL_UP in frame:
+    frame["nested_gap"] = frame[CELL_UP] - frame[CELL]
 points = across_replicates(frame, keys=["sweep_arm", "arm", "g"])
 
 
@@ -60,17 +64,20 @@ plt.tight_layout()
 plt.show()
 
 # %%
-# ── is each estimate resolved? Good-Turing missing mass ──────────────────────
-fig, ax = plt.subplots(figsize=(6, 4))
+# ── is each estimate resolved? ──────────────────────────────────────────────
+# Left: Good-Turing missing mass of the pool codeword count. Right: nested
+# Monte Carlo upper minus lower bound for the cells; near 0 means converged.
+fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4), sharex=True)
 for sweep_arm, part in points.groupby("sweep_arm"):
     colour = COLOURS.get(part.arm.iloc[0])
-    for y, spec, name in (("grouped_counting_missing_mass", "o-", "cells"),
-                          ("pool_missing_mass", "o--", "pool")):
-        if y in part:
-            draw(ax, part, y, spec, colour, f"{sweep_arm}, {name}",
-                 fill=spec == "o-")
-ax.set(xlabel="genes per cell, g", ylabel="missing mass", yscale="log")
-ax.legend(fontsize=8)
+    if "pool_missing_mass" in part:
+        draw(left, part, "pool_missing_mass", "o--", colour, sweep_arm, fill=False)
+    if "nested_gap" in part:
+        draw(right, part, "nested_gap", "o-", colour, sweep_arm)
+left.set(xlabel="genes per cell, g", ylabel="pool missing mass", yscale="log")
+right.set(xlabel="genes per cell, g", ylabel="nested upper - lower [bits]")
+for ax in (left, right):
+    ax.legend(fontsize=8)
 plt.tight_layout()
 plt.show()
 

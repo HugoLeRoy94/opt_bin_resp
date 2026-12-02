@@ -127,7 +127,7 @@ def compute_response_conditional_entropy(activity: torch.Tensor,
     """Mean H(Y|X) for conditionally independent Bernoulli outputs, in bits.
 
     X includes the full sampled input, including any observation-noise realization.
-    KT and stochastic counting evaluation use this same probability clamp.
+    KT evaluation uses this same probability clamp.
     """
     a = activity.clamp(eps, 1.0 - eps)
     entropy = -(a * torch.log2(a) + (1.0 - a) * torch.log2(1.0 - a))

@@ -3,7 +3,7 @@
 
 One of three arms; k_sub is the only thing that differs between them.
 
-Trains and checkpoints only. Measure with tasks.fig3.test_counting and
+Trains and checkpoints only. Measure with tasks.fig3.test_nested and
 tasks.fig3.test_kt.
 
     python -m tasks.fig3.train_k3 --dry_run

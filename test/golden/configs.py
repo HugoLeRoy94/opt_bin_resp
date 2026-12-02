@@ -46,6 +46,6 @@ CELL = dict(
 )
 
 CELL_MEASURE = dict(
-    measurements=("grouped_information", "grouped_counting"),
+    measurements=("grouped_information",),
     batch_size=128,
 )

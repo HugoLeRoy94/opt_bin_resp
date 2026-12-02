@@ -7,7 +7,8 @@ Per run, three files:
                         one, codewords counted: MI before mixing, same receptors
     test_kt.json        KT lower and upper bounds on the MI of the run's outputs
                         (cells, or receptors in a separate run)
-    test_counting.json  grouped counting, every cell run
+    test_nested.json    nested Monte Carlo bounds on the MI, every run
+                        (tasks/_lib/measure.py::measure_nested_run)
 
     python -m tasks.dilution.test --prefix dilution_
 """
@@ -18,10 +19,9 @@ import torch
 
 from analysis.load import load_model
 from estimate.counting import SymbolCounter
-from tasks._lib.measure import measure_run
-from tasks.dilution._common import (
-    COUNTING_BATCH, COUNTING_CHUNK, KT_BATCH, KT_CHUNK, POOL_CHUNK, POOL_SAMPLES)
-from train.io import RunLogger, find_sweeps, is_finished, load_config
+from tasks._lib.measure import measure_nested_run, measure_run
+from tasks.dilution._common import KT_BATCH, KT_CHUNK, POOL_CHUNK, POOL_SAMPLES
+from train.io import RunLogger, find_sweeps, is_finished
 
 
 @torch.no_grad()
@@ -50,7 +50,6 @@ def test_sweep(sweep_root, device=None, overwrite=False):
         run_dir = path.parent
         if not is_finished(run_dir):
             continue
-        config = load_config(run_dir)
         name = run_dir.relative_to(sweep_root)
 
         def todo(label):
@@ -63,10 +62,9 @@ def test_sweep(sweep_root, device=None, overwrite=False):
             measure_run(run_dir, ("mutual_information_kt", "mutual_information_kt_upper"),
                         KT_BATCH, KT_CHUNK, device, "kt")
             print(f"  kt        {name}")
-        if config.is_cell_mode() and todo("counting"):
-            measure_run(run_dir, ("grouped_counting",), COUNTING_BATCH,
-                        COUNTING_CHUNK, device, "counting")
-            print(f"  counting  {name}")
+        if todo("nested"):
+            measure_nested_run(run_dir, device=device)
+            print(f"  nested    {name}")
 
 
 if __name__ == "__main__":

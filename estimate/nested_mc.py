@@ -39,34 +39,51 @@ def _log_terms(A):
 
 
 @torch.no_grad()
-def nested_mc_mi(A_outer, A_inner, chunk=256, generator=None):
-    """Bounds on I(Y;X) in bits.
+def nested_mc_mi(A_outer, A_inner, sizes=None, chunk=128, generator=None):
+    """Bounds on I(Y;X) in bits, for several inner sample sizes.
 
     A_outer: (M, C) firing probabilities of the outer sniffs; y_i is drawn here.
     A_inner: (N, C) firing probabilities of N independent inner sniffs.
+    sizes:   inner sizes n <= N to evaluate, each using the first n inner
+             sniffs and the SAME outer samples, so the bounds against n form a
+             convergence curve. Default: N only.
+
+    Returns the bounds at N under the main keys, and every size n under
+    nested_lower_N<n>, nested_upper_N<n>.
     """
     M, N = A_outer.shape[0], A_inner.shape[0]
+    sizes = sorted(set(sizes or ()) | {N})
+    if sizes[0] < 1 or sizes[-1] > N:
+        raise ValueError(f"inner sizes must lie in [1, {N}], got {sizes}.")
     odds_in, off_in = _log_terms(A_inner)                 # (N, C), (N,)
-    lower, upper, self_w = [], [], []
+    lower = {n: [] for n in sizes}
+    upper = {n: [] for n in sizes}
+    self_w = []
     for i0 in range(0, M, chunk):
         A = A_outer[i0:i0 + chunk]
         y = torch.bernoulli(A.float(), generator=generator).double()
         odds_out, off_out = _log_terms(A)
         own = (y * odds_out).sum(1) + off_out                # log p(y_i | x_i)
         cross = y @ odds_in.T + off_in                       # log p(y_i | x_j), (m, N)
-        lse_in = torch.logsumexp(cross, dim=1)
-        lse_all = torch.logaddexp(lse_in, own)
-        lower.append(own - (lse_all - math.log(N + 1)))
-        upper.append(own - (lse_in - math.log(N)))
-        self_w.append(torch.exp(own - lse_all))
-    lower = torch.cat(lower) / math.log(2)
-    upper = torch.cat(upper) / math.log(2)
-    self_w = torch.cat(self_w)
+        for n in sizes:
+            lse_in = torch.logsumexp(cross[:, :n], dim=1)
+            lse_all = torch.logaddexp(lse_in, own)
+            lower[n].append(own - (lse_all - math.log(n + 1)))
+            upper[n].append(own - (lse_in - math.log(n)))
+            if n == N:
+                self_w.append(torch.exp(own - lse_all))
+    bits = {n: (torch.cat(lower[n]) / math.log(2), torch.cat(upper[n]) / math.log(2))
+            for n in sizes}
     sem = lambda t: (t.std() / math.sqrt(M)).item()
-    return dict(
-        mutual_information_nested_lower=lower.mean().item(),
-        mutual_information_nested_upper=upper.mean().item(),
-        mutual_information_nested_lower_sem=sem(lower),
-        mutual_information_nested_upper_sem=sem(upper),
-        nested_self_weight=self_w.mean().item(),
+    lo, up = bits[N]
+    out = dict(
+        mutual_information_nested_lower=lo.mean().item(),
+        mutual_information_nested_upper=up.mean().item(),
+        mutual_information_nested_lower_sem=sem(lo),
+        mutual_information_nested_upper_sem=sem(up),
+        nested_self_weight=torch.cat(self_w).mean().item(),
         nested_outer=M, nested_inner=N)
+    for n, (lo, up) in bits.items():
+        out[f"nested_lower_N{n}"] = lo.mean().item()
+        out[f"nested_upper_N{n}"] = up.mean().item()
+    return out

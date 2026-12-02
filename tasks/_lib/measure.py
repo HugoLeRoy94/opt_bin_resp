@@ -3,15 +3,14 @@
 Training writes a checkpoint and stops. Measuring is separate because the
 estimators want incompatible batch sizes:
 
-    sampled counting   needs B far above the effective alphabet 2^H(K), which
-                       grows with the number of cells. Cheap per sample, but
-                       the budget explodes with C.
+    codeword counting  hard receptors only; needs B far above 2^H(Y).
+    nested Monte Carlo cells or receptors; N inner sniffs well above 2^MI, the
+                       firing noise is never sampled (estimate/nested_mc.py).
     KT bounds          cost O(B^2 * R), linear in the array size but QUADRATIC
                        in B. Happy with a modest batch, unhappy with a huge one.
 
-They fail in opposite directions, which is what makes running both a real
-cross-check rather than two views of the same number. Folding either into
-training would privilege it and force a retrain to change it.
+Folding any of them into training would privilege it and force a retrain to
+change it.
 
 Each pass writes test_<label>.json into every run directory, so the estimators
 sit side by side and analysis.load merges them into one row.
@@ -23,15 +22,14 @@ from train.io import find_sweeps, is_finished
 from train.runner import Runner
 
 
-def measure_run(run_dir, measurements, batch_size, eval_chunk_size=None,
-                device=None, label="results"):
-    """Measure one finished run and write test_<label>.json beside its config."""
-    from train.io import RunLogger, load_config
+def trained_runner(run_dir, device=None):
+    """A Runner built from the run's config, carrying its trained weights."""
+    from train.io import load_config
 
     config = load_config(run_dir)
     runner = Runner(config, logger=None, device=device)
     runner.build(verbose=False)
-    env, physics, receptor_indices, readout = load_model(run_dir, device=runner.device)
+    env, physics, _indices, readout = load_model(run_dir, device=runner.device)
     # Swap the trained weights into the runner's own components, so evaluate()
     # uses the loss and grouping it built rather than a second construction.
     runner.env.load_state_dict(env.state_dict())
@@ -40,7 +38,15 @@ def measure_run(run_dir, measurements, batch_size, eval_chunk_size=None,
     if runner.readout is not None and readout is not None:
         runner.readout.load_state_dict(readout.state_dict())
     runner.env.bind_receptors(runner.receptor_indices)
+    return runner
 
+
+def measure_run(run_dir, measurements, batch_size, eval_chunk_size=None,
+                device=None, label="results"):
+    """Measure one finished run and write test_<label>.json beside its config."""
+    from train.io import RunLogger
+
+    runner = trained_runner(run_dir, device)
     with torch.no_grad():
         results = runner.evaluate(measurements, batch_size, eval_chunk_size)
 
@@ -202,3 +208,57 @@ def measure_channels_goal(data_root, prefixes, n_ligand, n_conc, n_chains, devic
         data_root, prefixes, label, overwrite,
         lambda d: measure_channels_run(d, n_ligand, n_conc, n_chains, device, label),
         f"{n_ligand} ligands; {n_conc} codewords x {n_chains} chains")
+
+
+# -- nested Monte Carlo ----------------------------------------------------
+
+NESTED_INNER = 2 ** 20
+NESTED_OUTER = 2 ** 14
+NESTED_SNIFF_CHUNK = 1024
+
+
+@torch.no_grad()
+def firing(runner, n, chunk=NESTED_SNIFF_CHUNK):
+    """(n, N) firing probabilities of n fresh sniffs: cells, or receptors."""
+    out = []
+    for i0 in range(0, n, chunk):
+        E, concs, _ = runner.env.sample_batch(min(chunk, n - i0))
+        out.append(runner._activity(runner.physics, E, concs,
+                                    runner.receptor_indices, runner.env).float())
+    return torch.cat(out)
+
+
+def measure_nested_run(run_dir, inner=NESTED_INNER, outer=NESTED_OUTER,
+                       device=None, label="nested"):
+    """Nested Monte Carlo bounds on I(Y;X) of one run (estimate/nested_mc.py).
+
+    The lower bound cannot exceed log2(inner + 1). The bounds are also recorded
+    for the first n inner sniffs, n = 2^10, 2^12, ... below inner, on the same
+    outer samples (nested_lower_N<n>, nested_upper_N<n>): converged when both
+    stop moving as n grows. Also records H(Y|X), exact per outer sniff, and
+    H(Y) = MI + H(Y|X) for each bound.
+    """
+    from estimate.entropy import compute_response_conditional_entropy
+    from estimate.nested_mc import nested_mc_mi
+    from train.io import RunLogger
+
+    runner = trained_runner(run_dir, device)
+    a_outer = firing(runner, outer)
+    sizes = [2 ** k for k in range(10, inner.bit_length(), 2) if 2 ** k < inner]
+    results = nested_mc_mi(a_outer, firing(runner, inner), sizes)
+    h_cond = compute_response_conditional_entropy(a_outer).item()
+    results.update(
+        conditional_entropy_response_nested=h_cond,
+        response_entropy_nested_lower=results["mutual_information_nested_lower"] + h_cond,
+        response_entropy_nested_upper=results["mutual_information_nested_upper"] + h_cond)
+    RunLogger(run_dir).save_results({k: [v] for k, v in results.items()}, label)
+    return results
+
+
+def measure_nested_goal(data_root, prefixes, inner=NESTED_INNER, outer=NESTED_OUTER,
+                        device=None, overwrite=False, label="nested"):
+    """measure_nested_run on every finished run of the matching sweeps."""
+    return _each_run(
+        data_root, prefixes, label, overwrite,
+        lambda d: measure_nested_run(d, inner, outer, device, label),
+        f"nested Monte Carlo, N = {inner:,} inner, M = {outer:,} outer sniffs")

@@ -86,11 +86,11 @@ def test_two_passes_merge_into_one_row():
             _checkpoint(run_logger)
             run_logger.save_results({"mutual_information_kt": [1.0]}, label="kt")
             run_logger.save_results(
-                {"mutual_information_grouped_counting_mm": [2.0]}, label="counting")
+                {"mutual_information_nested_lower": [2.0]}, label="nested")
         frame = runs("goal", data_root=tmp)
         assert len(frame) == 2
         assert frame["mutual_information_kt"].tolist() == [1.0, 1.0]
-        assert frame["mutual_information_grouped_counting_mm"].tolist() == [2.0, 2.0]
+        assert frame["mutual_information_nested_lower"].tolist() == [2.0, 2.0]
 
 
 def test_two_passes_disagreeing_keep_both_under_their_labels():

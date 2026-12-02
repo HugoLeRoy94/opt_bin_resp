@@ -15,7 +15,7 @@ import torch.optim as optim
 
 from estimate.entropy import (compute_kt_entropy, compute_kt_upper_entropy,
                               compute_response_conditional_entropy)
-from estimate.grouping import CellGrouping, GroupedResponseCounter
+from estimate.grouping import CellGrouping
 from estimate.losses import (ExactMutualInformationLoss,
                              GroupedCellMutualInformationLoss,
                              GroupedKTMutualInformationLoss, KTMutualInformationLoss)
@@ -58,7 +58,6 @@ class Runner:
         self.readout = None
         self.grouping = None
         self.grouped_estimator = None
-        self._response_generator = None
         # Set by build(). A test script loads a checkpoint into these and calls
         # evaluate(), so measuring never re-implements construction.
         self.env = self.physics = self.loss_fn = self.receptor_indices = None
@@ -164,20 +163,13 @@ class Runner:
         want_grouped = "grouped_information" in requested
         want_lower = bool(requested & {"entropy_kt", "mutual_information_kt"})
         want_upper = bool(requested & {"entropy_kt_upper", "mutual_information_kt_upper"})
-        want_grouped_counting = "grouped_counting" in requested
         want_hard = "codeword_entropy" in requested
         grouped_est = self._grouped_estimator_for(loss_fn) if want_grouped else None
-        counter = GroupedResponseCounter(self.grouping) if want_grouped_counting else None
 
         stat = {}
         with torch.no_grad():
             E, concs, _ = env.sample_batch(chunk)
             activity = self._activity(physics, E, concs, receptor_indices, env)
-
-            if want_grouped_counting and self._response_generator is None:
-                # Output sampling must not perturb the world's or training RNG.
-                self._response_generator = torch.Generator(device=activity.device)
-                self._response_generator.manual_seed((torch.initial_seed() + 104729) % (2 ** 63))
 
             acts, hard_codes = [], []
             cond_sum = torch.zeros((), dtype=torch.float64, device=activity.device)
@@ -196,8 +188,6 @@ class Runner:
                 if want_lower or want_upper:
                     acts.append(loss_fn.grouping.probabilities(activity)
                                 if native_grouped_kt else activity)
-                if want_grouped_counting:
-                    counter.update(activity, self._response_generator)
                 if want_hard:
                     hard_codes.append((activity > 0.5).cpu())
                 n_have += n
@@ -221,8 +211,6 @@ class Runner:
                 stat["conditional_entropy_response"] = h_cond
             if want_hard:
                 stat.update(codeword_entropy(torch.cat(hard_codes)))
-            if want_grouped_counting:
-                stat.update(counter.metrics())
             if want_lower or want_upper:
                 big_soft = loss_fn.compute_soft_assignment(torch.cat(acts))
                 mult = loss_fn.grouping.group_sizes if native_grouped_kt else None
@@ -324,8 +312,9 @@ class Runner:
         """Train and checkpoint. Deliberately does NOT measure.
 
         Measuring is a separate step because different estimators want
-        different batch sizes: sampled counting needs a budget that grows with
-        the number of cells, while KT costs O(B^2) and wants a modest one.
+        different batch sizes: codeword counting needs a budget above 2^H(Y),
+        nested Monte Carlo many inner sniffs, while KT costs O(B^2) and wants a
+        modest one.
         Folding one of them into training would silently privilege it, and
         re-measuring would mean retraining. See tasks/_lib/measure.py.
         """

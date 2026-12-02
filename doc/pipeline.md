@@ -266,9 +266,9 @@ $\frac12(\mathbf v^+_r + \mathbf v^-_r)$.
 
 ## 6. Measurement
 
-A separate step. Counting needs $B$ far above the effective alphabet, KT costs
-$O(B^2 N)$ and wants a modest $B$, so one budget cannot serve both, and re-measuring
-must not require retraining.
+A separate step. Codeword counting needs $B$ far above the effective alphabet,
+nested Monte Carlo many inner sniffs, KT costs $O(B^2 N)$ and wants a modest $B$,
+so one budget cannot serve all, and re-measuring must not require retraining.
 
 **Driver.** `tasks/_lib/measure.py::measure_goal` → `measure_sweep` → `measure_run`:
 `train/io.py::load_config`, `Runner.build`, weights from
@@ -279,10 +279,8 @@ must not require retraining.
 **Streaming.** `Runner._eval_stats` draws sniffs in chunks of
 $\min(\texttt{eval\_chunk\_size} \text{ or } \texttt{batch\_size}, B_{\rm eval})$ until $B_{\rm eval}$ are
 seen, under `no_grad`, float32. It accumulates $H(Y|X)$, grouped count sums, and the
-activities (for KT), hard codes (for `codeword_entropy`). Output draws use their
-own generator seeded from `torch.initial_seed() + 104729`, so they do not move the
-environment RNG. Every measurement uses the full $B_{\rm eval}$. An unknown or empty
-request raises.
+activities (for KT), hard codes (for `codeword_entropy`). Every measurement uses the
+full $B_{\rm eval}$. An unknown or empty request raises.
 
 **Names.** `estimate/measurements.py::MEASUREMENTS`. Keys written are in brackets.
 
@@ -295,9 +293,15 @@ request raises.
 | `mutual_information_kt_upper` | $I_{\rm up}$ [`mutual_information_kt_upper`] |
 | `codeword_entropy` | counting entropy of hard codewords $\mathbb 1[A > 0.5]$ [`codeword_entropy_{plugin,mm,log2B,K_hat,K_frac,missing_mass}`] |
 | `grouped_information` | exact count enumeration of §4 [`grouped_count_entropy`, `mutual_information_grouped`, ..., see `cells.md`] |
-| `grouped_counting` | binomial draws $K_j \sim {\rm Bin}(n_j, p_j)$, counting entropy of $\mathbf K$ minus analytic $H(\mathbf K\mid X)$ [`*_counting_{plugin,mm}`, see `cells.md`] |
 
 KT in evaluation runs on the concatenated batch with tile 2048 (`EVAL_TILE`).
+
+**Nested Monte Carlo.** Not a `Runner` measurement: it needs two independent sets
+of sniffs. `tasks/_lib/measure.py::measure_nested_goal` → `measure_nested_run`
+draws $M$ outer and $N$ inner sniffs through `Runner._activity` and calls
+`estimate/nested_mc.py::nested_mc_mi`. Lower and upper bounds on $I(Y;X)$ for
+cells or receptors, the firing noise entering exactly through $P(y\mid x)$.
+Theory and keys: `doc/theory/04_discrete_information.md`. Writes `test_nested.json`.
 
 **Counting estimators.** `estimate/counting.py::entropy_from_counts`, from the
 frequencies $f_s$ of the $U$ distinct symbols among $n$ observations:
@@ -308,11 +312,11 @@ frequencies $f_s$ of the $U$ distinct symbols among $n$ observations:
   probability of never-sampled symbols. A plug-in value where it is large measures $n$,
   not the distribution.
 
-Neither correction is a bound. Negative MI estimates are kept, not clipped.
+Neither correction is a bound.
 `codeword_entropy` also reports $K_{\rm frac} = U/2^N$. It is the entropy of the
 deterministic thresholded map, so subtracting $H(Y\mid X)$ from it would mix channels.
-Binary codes are counted by `torch.unique(dim=0)` in `miller_madow_entropy`. Grouped
-counts use `estimate/counting.py::SymbolCounter` (see `batching.md`).
+Binary codes are counted by `torch.unique(dim=0)` in `miller_madow_entropy`, or by
+`estimate/counting.py::SymbolCounter` when streamed (see `batching.md`).
 
 **Exact hard-codeword estimators.** `estimate/exact.py`, driven by
 `tasks/_lib/measure.py::measure_exact_run` [`entropy_exact`, with `_sem`, `_samples`] and

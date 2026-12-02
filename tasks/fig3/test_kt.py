@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""fig3 measurement: the Kolchinsky-Tracey bracket, as a cross-check on counting.
+"""fig3 measurement: the Kolchinsky-Tracey bracket, as a cross-check on
+nested Monte Carlo (test_nested.py).
 
-The two estimators fail in OPPOSITE directions, which is the point of running
-both. Sampled counting needs a budget above the effective alphabet 2^H(K),
-which grows with the number of cells, so it degrades as C rises. KT costs
-O(B^2 * C), only linear in C but quadratic in the batch, so it degrades as B
-rises. Where they agree, the number is not an artefact of either.
-
-A modest batch here is deliberate, and is not the counting budget.
+KT costs O(B^2 * C), only linear in C but quadratic in the batch, and its MI
+cannot exceed log2(B). The nested Monte Carlo bounds should lie inside the KT
+bracket wherever KT is below that cap.
 
     python -m tasks.fig3.test_kt
 """

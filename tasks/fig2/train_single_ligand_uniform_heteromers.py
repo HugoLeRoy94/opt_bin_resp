@@ -30,7 +30,7 @@ mixing, raising mixing should pull the peak left or flatten it away entirely.
 If the peak stays where the multinomial arm puts it, around 1.7 genes per cell,
 mixing is not what creates it.
 
-Gene sets, seeds, worlds and budget are shared with the multinomial arm, so the
+Gene sets, seeds and worlds are shared with the multinomial arm, so the
 two curves differ in assembly and nothing else.
 
     python -m tasks.fig2.train_single_ligand_uniform_heteromers --dry_run
@@ -38,7 +38,7 @@ two curves differ in assembly and nothing else.
 
 Then measure and compare against fig2_single_ligand_heteromers:
 
-    python -m tasks.fig2.test_counting --prefix fig2_single_ligand_uniform_
+    python -m tasks.fig2.test_nested   --prefix fig2_single_ligand_uniform_
     python -m tasks.fig2.test_mixing   --prefix fig2_single_ligand_uniform_
 """
 import argparse
@@ -52,7 +52,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data_root", default="data/fig2")
     p.add_argument("--dry_run", action="store_true",
-                   help="print the design and the budget projection, run nothing")
+                   help="print the design, run nothing")
     a = p.parse_args()
     launch("complete", "heteromers", a.data_root, a.dry_run,
            name="fig2_single_ligand_uniform_heteromers", single_ligand=True,

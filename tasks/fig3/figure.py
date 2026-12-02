@@ -14,7 +14,8 @@ At k=2 the pool is exhausted at g=2, so that arm is a pure-dilution control:
 any decline past g=2 has zero pool gain behind it.
 
 The three arms share their gene sets, so k_sub is the only difference. The band
-is one standard deviation across independently drawn chemistries.
+is one standard deviation across independently drawn chemistries. MI: nested
+Monte Carlo lower bound (test_nested.py).
 """
 import matplotlib.pyplot as plt
 
@@ -22,13 +23,14 @@ from analysis.load import across_replicates, runs
 from analysis.plot import band
 
 GOAL = "fig3"
-MI = "mutual_information_grouped_counting_mm"
+MI = "mutual_information_nested_lower"
+MI_UP = "mutual_information_nested_upper"
 KT_LO = "mutual_information_kt"
 KT_UP = "mutual_information_kt_upper"
-MISSING = "grouped_counting_missing_mass"
 STYLE = {2: ("o-", "tab:blue"), 3: ("s-", "tab:green"), 5: ("^-", "tab:red")}
 
 frame = runs(GOAL, latest_only=True)
+frame["nested_gap"] = frame[MI_UP] - frame[MI]
 points = across_replicates(frame, keys=["k_sub", "genes_per_cell"])
 
 # %%
@@ -57,23 +59,23 @@ plt.tight_layout()
 plt.show()
 
 # %%
-# ── the cross-check: counting against the KT bracket ────────────────────────
-# The two estimators fail in opposite directions, counting as the cell count
-# rises and KT as the batch rises. Where counting leaves the bracket, at least
-# one of them is out of its range and the point should not be read.
+# ── the cross-check: nested Monte Carlo against the KT bracket ──────────────
+# KT is capped at log2(B). Where the nested lower bound leaves the bracket below
+# that cap, at least one of them is out of its range and the point should not
+# be read. Right: nested upper minus lower bound, near 0 when converged.
 fig, axes = plt.subplots(1, 2, figsize=(12, 4))
 for k_sub in sorted(points.k_sub.unique()):
     curve = points[points.k_sub == k_sub].sort_values("genes_per_cell")
     marker, colour = STYLE.get(int(k_sub), ("o-", None))
     axes[0].plot(curve.genes_per_cell, curve[MI], marker, color=colour,
-                 label=f"k_sub={int(k_sub)} counting")
+                 label=f"k_sub={int(k_sub)} nested")
     axes[0].fill_between(curve.genes_per_cell, curve[KT_LO], curve[KT_UP],
                          color=colour, alpha=.12, linewidth=0)
-band(axes[1], points, "genes_per_cell", MISSING, by="k_sub")
+band(axes[1], points, "genes_per_cell", "nested_gap", by="k_sub")
 axes[0].set(xlabel="genes expressed per cell", ylabel="MI [bits]",
-            title="counting MI, band = KT bracket")
-axes[1].set(xlabel="genes expressed per cell", ylabel="missing mass",
-            title="probability never sampled by counting")
+            title="nested MI (lower bound), band = KT bracket")
+axes[1].set(xlabel="genes expressed per cell", ylabel="upper - lower [bits]",
+            title="nested Monte Carlo gap")
 for ax in axes:
     ax.grid(alpha=.2)
     ax.legend(fontsize=8)

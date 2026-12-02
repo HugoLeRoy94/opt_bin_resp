@@ -6,8 +6,8 @@ receptor). Solid: random groups, dashed: gene groups. Both curves share the
 separate-receptor point (m_eff = 1) and the one-cell point (m_eff = R).
 
 MI of a separate run: its receptors' codewords counted (test_pool).
-MI of a cell run: grouped counting. Runs with more than 10 cells were not
-counted (budget) and are absent.
+MI of a cell run: grouped counting (line and markers) and the KT bracket
+(band between lower and upper bound).
 Second figure: the MI of each run's own receptors read one by one (test_pool),
 to see how much training under mixing changed the receptors themselves.
 Third figure: missing mass of both counted estimates.
@@ -32,9 +32,12 @@ def meff(run_dir):
 frame["m_eff"] = frame.run_dir.map(meff)
 POOL = "pool_entropy_mm"
 COUNT = "mutual_information_grouped_counting_mm"
-# A separate run is read without mixing: its MI is the counted codeword entropy.
+LO, HI = "mutual_information_kt", "mutual_information_kt_upper"
+# A separate run is read without mixing: its MI is the counted codeword entropy,
+# also used as both ends of the band there, since KT saturates near log2(batch).
 sep = frame.grouping == "separate"
-frame.loc[sep, COUNT] = frame.loc[sep, POOL]
+for col in (COUNT, LO, HI):
+    frame.loc[sep, col] = frame.loc[sep, POOL]
 
 
 def curve(part, grouping):
@@ -55,9 +58,11 @@ for ax, cs in zip(axes[0], stds):
     for n in sets:
         part = frame[(frame.conc_std == cs) & (frame.receptors_genes == n)]
         for grouping, spec in (("random", "-"), ("genes", "--")):
-            c = curve(part, grouping).dropna(subset=[COUNT])
+            c = curve(part, grouping)
             if len(c) < 2:
                 continue
+            ax.fill_between(c.m_eff, c[LO], c[HI], color=colours[n], alpha=.2,
+                            linewidth=0)
             ax.plot(c.m_eff, c[COUNT], "o" + spec, color=colours[n],
                     label=f"{grouping}, at most {n} genes, R = {int(c.m_eff.max())}")
     ax.set(xscale="log", xlabel="m_eff, receptors per cell",

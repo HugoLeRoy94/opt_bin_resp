@@ -7,8 +7,7 @@ Per run, three files:
                         one, codewords counted: MI before mixing, same receptors
     test_kt.json        KT lower and upper bounds on the MI of the run's outputs
                         (cells, or receptors in a separate run)
-    test_counting.json  grouped counting, cell runs whose projected counting
-                        bias is below COUNTING_MAX_BIAS only
+    test_counting.json  grouped counting, every cell run
 
     python -m tasks.dilution.test --prefix dilution_
 """
@@ -21,8 +20,7 @@ from analysis.load import load_model
 from estimate.counting import SymbolCounter
 from tasks._lib.measure import measure_run
 from tasks.dilution._common import (
-    COUNTING_BATCH, COUNTING_CHUNK, KT_BATCH, KT_CHUNK, POOL_CHUNK, POOL_SAMPLES,
-    counting_allowed)
+    COUNTING_BATCH, COUNTING_CHUNK, KT_BATCH, KT_CHUNK, POOL_CHUNK, POOL_SAMPLES)
 from train.io import RunLogger, find_sweeps, is_finished, load_config
 
 
@@ -65,8 +63,7 @@ def test_sweep(sweep_root, device=None, overwrite=False):
             measure_run(run_dir, ("mutual_information_kt", "mutual_information_kt_upper"),
                         KT_BATCH, KT_CHUNK, device, "kt")
             print(f"  kt        {name}")
-        if (config.is_cell_mode() and counting_allowed(config.n_cells)
-                and todo("counting")):
+        if config.is_cell_mode() and todo("counting"):
             measure_run(run_dir, ("grouped_counting",), COUNTING_BATCH,
                         COUNTING_CHUNK, device, "counting")
             print(f"  counting  {name}")

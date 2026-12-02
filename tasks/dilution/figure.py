@@ -6,10 +6,11 @@ receptor). Solid: random groups, dashed: gene groups. Both curves share the
 separate-receptor point (m_eff = 1) and the one-cell point (m_eff = R).
 
 MI of a separate run: its receptors' codewords counted (test_pool).
-MI of a cell run: KT bracket (band between lower and upper bound), and grouped
-counting where it was run (open markers).
+MI of a cell run: grouped counting. Runs with more than 10 cells were not
+counted (budget) and are absent.
 Second figure: the MI of each run's own receptors read one by one (test_pool),
 to see how much training under mixing changed the receptors themselves.
+Third figure: missing mass of both counted estimates.
 """
 import matplotlib.pyplot as plt
 import numpy as np
@@ -30,12 +31,9 @@ def meff(run_dir):
 
 frame["m_eff"] = frame.run_dir.map(meff)
 POOL = "pool_entropy_mm"
-LO, HI = "mutual_information_kt", "mutual_information_kt_upper"
 COUNT = "mutual_information_grouped_counting_mm"
 # A separate run is read without mixing: its MI is the counted codeword entropy.
 sep = frame.grouping == "separate"
-frame.loc[sep, LO] = frame.loc[sep, POOL]
-frame.loc[sep, HI] = frame.loc[sep, POOL]
 frame.loc[sep, COUNT] = frame.loc[sep, POOL]
 
 
@@ -57,16 +55,11 @@ for ax, cs in zip(axes[0], stds):
     for n in sets:
         part = frame[(frame.conc_std == cs) & (frame.receptors_genes == n)]
         for grouping, spec in (("random", "-"), ("genes", "--")):
-            c = curve(part, grouping)
+            c = curve(part, grouping).dropna(subset=[COUNT])
             if len(c) < 2:
                 continue
-            ax.fill_between(c.m_eff, c[LO], c[HI], color=colours[n], alpha=.2,
-                            linewidth=0)
-            ax.plot(c.m_eff, (c[LO] + c[HI]) / 2, spec, color=colours[n],
+            ax.plot(c.m_eff, c[COUNT], "o" + spec, color=colours[n],
                     label=f"{grouping}, at most {n} genes, R = {int(c.m_eff.max())}")
-            if COUNT in c:
-                ax.plot(c.m_eff, c[COUNT], "o", color=colours[n],
-                        markerfacecolor="none")
     ax.set(xscale="log", xlabel="m_eff, receptors per cell",
            title=f"conc_std = {cs}, nu = {nu(cs):.2f}")
     ax.grid(alpha=.2)
@@ -89,6 +82,34 @@ for ax, cs in zip(axes[0], stds):
            title=f"conc_std = {cs}, nu = {nu(cs):.2f}")
     ax.grid(alpha=.2)
 axes[0][0].set_ylabel("receptors read one by one, MI [bits]")
+axes[0][-1].legend(fontsize=7)
+plt.tight_layout()
+plt.show()
+
+# %%
+# ── Good-Turing missing mass of the two counted estimates ────────────────────
+# Filled: receptors read one by one (test_pool), every run. Open: grouped
+# counting of the cells, where it was run. KT has no missing mass. symlog so
+# that an exact 0 stays on the plot.
+MM_POOL, MM_COUNT = "pool_missing_mass", "grouped_counting_missing_mass"
+fig, axes = plt.subplots(1, len(stds), figsize=(5.5 * len(stds), 4.5),
+                         sharey=True, squeeze=False)
+for ax, cs in zip(axes[0], stds):
+    for n in sets:
+        part = frame[(frame.conc_std == cs) & (frame.receptors_genes == n)]
+        for grouping, spec in (("random", "-"), ("genes", "--")):
+            c = curve(part, grouping)
+            ax.plot(c.m_eff, c[MM_POOL], "o" + spec, color=colours[n],
+                    label=f"{grouping}, at most {n} genes, one by one")
+            if MM_COUNT in c:
+                k = c.dropna(subset=[MM_COUNT])
+                ax.plot(k.m_eff, k[MM_COUNT], "s" + spec, color=colours[n],
+                        markerfacecolor="none")
+    ax.set(xscale="log", xlabel="m_eff, receptors per cell",
+           title=f"conc_std = {cs}, nu = {nu(cs):.2f}")
+    ax.set_yscale("symlog", linthresh=1e-6)
+    ax.grid(alpha=.2)
+axes[0][0].set_ylabel("missing mass")
 axes[0][-1].legend(fontsize=7)
 plt.tight_layout()
 plt.show()

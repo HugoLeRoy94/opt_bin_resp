@@ -38,7 +38,6 @@ import numpy as np
 
 from model.cells import CellArray
 from tasks._lib import theory as T
-from tasks._lib.budget import projected_counting_bias
 from tasks.analytic_baseline.train_sweep_R import (
     CONC_MEAN, D_DEFAULT, EMAX, K_SUB, LAMBDA, SIGMA, TEMPERATURE)
 from train.batching import suggest
@@ -60,10 +59,6 @@ KT_BATCH = 8192
 KT_CHUNK = 2048
 COUNTING_BATCH = 2 ** 26
 COUNTING_CHUNK = 512
-# Counting runs only where its projected bias is below this. The projection
-# assumes every cell fires half the time (1 bit of noise per cell), the worst
-# case, since mixed cells fire near their fraction of open receptors.
-COUNTING_MAX_BIAS = 0.1
 
 BASE = dict(
     n_genes=G, n_families=1, n_ligands=N_LIGANDS, latent_dim=D_DEFAULT,
@@ -127,12 +122,6 @@ def design(sets):
     return rows
 
 
-def counting_allowed(n_cells):
-    bias, _, _ = projected_counting_bias([(c,) for c in range(n_cells)],
-                                         COUNTING_BATCH, firing_p=0.5)
-    return bias < COUNTING_MAX_BIAS
-
-
 def build(conc_std, sets):
     rows = design(sets)
     budget = int(GPU_GB * (1 << 30))
@@ -165,15 +154,13 @@ def report(conc_std, rows, runs):
     print(f"\ndilution: conc_std = {conc_std}, nu = {nu(conc_std):.3f}, "
           f"{len(runs)} runs, {sum(r.epochs for r in runs):,} epochs in total")
     print(f"  {'genes':>5} {'R':>4} {'grouping':>9} {'m/h':>4} {'cells':>5} "
-          f"{'m_eff':>6} {'epochs':>7} {'batch':>6} {'counting':>8}")
+          f"{'m_eff':>6} {'epochs':>7} {'batch':>6}")
     for row, run in zip(rows, runs):
         cells = row["cells"]
         n_cells = "-" if cells is None else len(cells)
         meff = 1.0 if cells is None else m_eff(cells)
-        counting = "-" if cells is None else ("yes" if counting_allowed(len(cells)) else "no")
         print(f"  {row['n']:>5} {row['R']:>4} {row['grouping']:>9} {row['step']:>4} "
-              f"{n_cells:>5} {meff:>6.1f} {run.epochs:>7} {run.batch_size:>6} "
-              f"{counting:>8}")
+              f"{n_cells:>5} {meff:>6.1f} {run.epochs:>7} {run.batch_size:>6}")
 
 
 def sweep_name(conc_std, sets):

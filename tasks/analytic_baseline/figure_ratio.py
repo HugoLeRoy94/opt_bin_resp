@@ -81,6 +81,7 @@ fig.suptitle(f"filled circles: exact   hollow squares: counting   D = {D}\n"
              "band: 1 sd across replicates (environment, stoichiometry, repertoire)",
              fontsize=9, y=.94)
 plt.tight_layout(rect=(0, 0, 1, .9))
+#plt.savefig('mi_ratio_heteromers_1fam.svg')
 plt.show()
 
 # %%
@@ -114,6 +115,7 @@ if present:
     fig.suptitle("I(A; x) = H(A) - H(A | x), exact   band: 1 sd across replicates",
                  fontsize=9, y=.95)
     plt.tight_layout(rect=(0, 0, 1, .92))
+    #plt.savefig('mi_conditional_ratio_1fam.svg')
     plt.show()
 
 # %%

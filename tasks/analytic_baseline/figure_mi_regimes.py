@@ -68,6 +68,7 @@ ax.set(xlabel="receptors R (= genes, homomers)", ylabel="MI [bits]",
              "band: 1 sd across worlds")
 ax.legend(fontsize=8)
 plt.tight_layout()
+#plt.savefig('homomers_analytic_comparison.svg')
 plt.show()
 
 # %%

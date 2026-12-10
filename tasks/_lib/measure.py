@@ -104,8 +104,26 @@ def measure_goal(data_root, prefixes, measurements, batch_size, label,
     return total
 
 
+def _exact_config(run_dir):
+    """The run's config, after checking it is inside the exact model."""
+    from train.io import load_config
+
+    config = load_config(run_dir)
+    assert (config.n_families == 1 and config.distribution_type == "gaussian"
+            and config.observation_noise_sigma == 0 and config.shared_unit_energies
+            ), f"{run_dir}: outside the exact model"
+    return config
+
+
 def _exact_inputs(run_dir):
-    """Arguments of the estimate/exact.py estimators for one trained run.
+    """Arguments of the estimate/exact.py estimators for one trained run."""
+    _exact_config(run_dir)
+    env, _physics, receptor_indices, _readout = load_model(run_dir)
+    return _exact_inputs_env(env, receptor_indices)
+
+
+def _exact_inputs_env(env, receptor_indices):
+    """Arguments of the estimate/exact.py estimators for `env` with this array.
 
     Homomers go through the squared-distance path (w = None), heteromers
     through the pocket-fraction matrix w, shape (R, P), over the P distinct
@@ -113,13 +131,7 @@ def _exact_inputs(run_dir):
     """
     import math
 
-    from train.io import load_config
-
-    config = load_config(run_dir)
-    assert (config.n_families == 1 and config.distribution_type == "gaussian"
-            and config.observation_noise_sigma == 0 and config.shared_unit_energies
-            ), f"{run_dir}: outside the exact model"
-    env, _physics, receptor_indices, _readout = load_model(run_dir)
+    env.bind_receptors(receptor_indices)
     if (receptor_indices == receptor_indices[:, :1]).all():
         u, w = env.homomer_positions()[receptor_indices[:, 0]], None
     else:
@@ -166,6 +178,49 @@ def measure_channels_run(run_dir, n_ligand, n_conc, n_chains, device=None,
     _save(run_dir, results, label)
 
 
+@torch.no_grad()
+def measure_frozen_run(run_dir, ratios, n_samples, n_chains, max_genes=None,
+                       device=None, label="frozen"):
+    """Exact entropy of heteromers added, untrained, to a trained homomer array.
+
+    Both faces of every gene are set to its trained homomer position, so the
+    pocket between genes i and j sits at the midpoint of homomers i and j, with
+    the shared E_base. For each ratio r, a cascading array of R = r G receptors
+    is drawn without seed (the G homomers, then 2-gene rings, then 3-gene ones)
+    and measured as entropy_exact_frozen_r<r>. Ratios with R above the pool are
+    skipped. The drawn arrays go to frozen_arrays.json beside the config.
+    Returns False, writing nothing, when G > max_genes.
+    """
+    import json
+
+    from estimate.exact import exact_codeword_entropy
+    from model.arrays import build_heteromer_array, pool_size
+
+    config = _exact_config(run_dir)
+    G, k = config.n_genes, config.k_sub
+    if max_genes is not None and G > max_genes:
+        return False
+    env, _physics, homomers, _readout = load_model(run_dir)
+    assert homomers.shape[0] == G and (homomers == homomers[:, :1]).all(), \
+        f"{run_dir}: not one homomer per gene"
+    env.set_homomer_positions(torch.arange(G), env.homomer_positions().clone())
+
+    results, arrays = {}, {}
+    for r in ratios:
+        if r * G > pool_size(G, k):
+            continue
+        array = build_heteromer_array(G, k, r * G, "cascading", seed=None)
+        out = exact_codeword_entropy(**_exact_inputs_env(env, array),
+                                     n_samples=n_samples, n_chains=n_chains,
+                                     device=device)
+        # entropy_exact, _sem, _samples -> entropy_exact_frozen_r<r>, _sem, _samples
+        results.update({f"entropy_exact_frozen_r{r}{key[len('entropy_exact'):]}": v
+                        for key, v in out.items()})
+        arrays[r] = array.tolist()
+    _save(run_dir, results, label)
+    (run_dir / f"{label}_arrays.json").write_text(json.dumps(arrays))
+
+
 def _each_run(data_root, prefixes, label, overwrite, measure, what):
     """measure(run_dir) on every finished, not yet measured run of the matching sweeps."""
     from pathlib import Path
@@ -185,7 +240,8 @@ def _each_run(data_root, prefixes, label, overwrite, measure, what):
                     continue
                 if not overwrite and (run_dir / f"test_{label}.json").is_file():
                     continue
-                measure(run_dir)
+                if measure(run_dir) is False:      # out of scope for this pass
+                    continue
                 total += 1
                 print(f"  [{total}] {run_dir.relative_to(sweep_root)}")
     print(f"\nmeasured {total} run(s) as {label!r}")
@@ -208,6 +264,16 @@ def measure_channels_goal(data_root, prefixes, n_ligand, n_conc, n_chains, devic
         data_root, prefixes, label, overwrite,
         lambda d: measure_channels_run(d, n_ligand, n_conc, n_chains, device, label),
         f"{n_ligand} ligands; {n_conc} codewords x {n_chains} chains")
+
+
+def measure_frozen_goal(data_root, prefixes, ratios, n_samples, n_chains,
+                        max_genes=None, device=None, overwrite=False, label="frozen"):
+    """measure_frozen_run on every finished run of the matching sweeps."""
+    return _each_run(
+        data_root, prefixes, label, overwrite,
+        lambda d: measure_frozen_run(d, ratios, n_samples, n_chains, max_genes,
+                                     device, label),
+        f"R/G = {list(ratios)}, {n_samples} codewords x {n_chains} chains")
 
 
 # -- nested Monte Carlo ----------------------------------------------------

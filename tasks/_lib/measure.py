@@ -15,6 +15,7 @@ change it.
 Each pass writes test_<label>.json into every run directory, so the estimators
 sit side by side and analysis.load merges them into one row.
 """
+import numpy as np
 import torch
 
 from analysis.load import load_model
@@ -138,12 +139,15 @@ def _exact_inputs_env(env, receptor_indices):
         u, _ = env.pocket(env.pocket_pairs[:, 0], env.pocket_pairs[:, 1])
         w = (env.composition / receptor_indices.shape[1]).T.double().numpy()
     conc = env.concentration_model
+    mu_c = conc.mu.double().cpu().numpy() * math.log(10)               # stored in log10
+    sigma_c = conc.log_sigma.exp().double().cpu().numpy() * math.log(10)
+    if (mu_c == mu_c[0]).all() and (sigma_c == sigma_c[0]).all():
+        mu_c, sigma_c = float(mu_c[0]), float(sigma_c[0])                # one channel
     return dict(
         u=u.double().numpy(), w=w,
         m=env.family_latent[0].double().numpy(),
-        sigma=env.family_spread,
-        mu_c=conc.mu[0].item() * math.log(10),           # stored in log10
-        sigma_c=conc.log_sigma[0].exp().item() * math.log(10),
+        sigma=np.asarray(env.family_spread, dtype=float),               # scalar or (D,)
+        mu_c=mu_c, sigma_c=sigma_c,                                     # per-ligand channels
         e_base=env.base_energy_shared.item(),
         e_max=env.max_energy.item(),
         lam=env.kernel_params[0])

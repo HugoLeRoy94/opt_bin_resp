@@ -324,7 +324,10 @@ Binary codes are counted by `torch.unique(dim=0)` in `miller_madow_entropy`, or 
 `tasks/_lib/measure.py::measure_exact_run` [`entropy_exact`, with `_sem`, `_samples`] and
 `measure_channels_run` [`entropy_given_ligand`, `entropy_given_conc`]. No finite ligand
 set and no counting, so the error does not grow with $H$. Model: ligand
-$\mathbf l \sim \mathcal N(\mathbf m, \sigma^2 I_D)$, $s = \ln c \sim \mathcal N(\mu_c, \sigma_c^2)$, receptor
+$\mathbf l \sim \mathcal N(\mathbf m, {\rm diag}(\sigma_i^2))$ ($\sigma$ scalar or per coordinate,
+from `family_spread`), $s = \ln c \sim \mathcal N(\mu_c, \sigma_c^2)$ independent of $\mathbf l$. When the pool
+ligands carry different `conc_mean`/`conc_std`, $s$ is the equal-weight mixture of the $L$ channels
+and every $\Phi$ below is averaged over them (`_window`, `_cdf`, chunked over channels). Receptor
 mixing weights $w_{rq} = n_{qr}/k$ over pocket (or gene) positions $\mathbf x_q$:
 
 $$a_r(\mathbf l) = -\ln\sum_q w_{rq}e^{-\|\mathbf l - \mathbf x_q\|^2/\lambda^2}, \qquad
@@ -348,10 +351,12 @@ slice sampling (`_subset`, `_ess`), and $H = \mathbb E[-\log_2 p(S)]$ over drawn
 
 Validity: one ligand per sniff, no observation noise, hard threshold ($T \to 0$, so
 $H(Y|X) = 0$ and $H = I$), one shared $E^{\rm base}$, one Gaussian family whose continuous
-cloud replaces the finite pool, and concentration parameters common to all ligands.
+cloud replaces the finite pool, and concentration channels drawn independently of the
+ligand position.
 `_exact_inputs` asserts `n_families == 1`, `distribution_type == "gaussian"`,
-`observation_noise_sigma == 0` and `shared_unit_energies`. It reads $\mu_c$, $\sigma_c$ from
-ligand 0 and does not check the other conditions.
+`observation_noise_sigma == 0` and `shared_unit_energies`. It passes every ligand's
+$(\mu_c, \sigma_c)$, collapsed to one channel when all are equal, and does not check the
+other conditions.
 
 ---
 

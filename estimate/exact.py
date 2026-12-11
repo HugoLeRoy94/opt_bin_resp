@@ -6,8 +6,12 @@ computed by integration, so the error does not grow with H.
 Assumptions: one ligand per sniff, no observation noise, hard threshold
 (temperature -> 0), all genes sharing E_base and E_max.
 
-    l ~ N(m, sigma^2 I)       ligand position, D dimensions, density g
-    s = ln c ~ N(mu_c, sigma_c^2)
+    l ~ N(m, diag(sigma^2))   ligand position, D dimensions, density g. sigma
+                              is a scalar or one value per coordinate
+    s = ln c ~ N(mu_c, sigma_c^2)   or, if mu_c and sigma_c are arrays of K
+                              values, the equal-weight mixture of the K
+                              Gaussians (one channel per pool ligand), drawn
+                              independently of l
     x_g                       position of gene g
     w_rg                      fraction of receptor r's subunits that are gene g
     K_r(l) = sum_g w_rg exp(-|l - x_g|^2 / lam^2)          match, in (0, 1]
@@ -26,7 +30,8 @@ receptors with the smallest mismatch, k set by s:
               for heteromers
     theta_lo  largest theta inside S (-inf if S is empty)
     theta_hi  smallest theta outside S (+inf if S is everything)
-    Phi       standard normal cumulative distribution
+    Phi       standard normal cumulative distribution, averaged over the K
+              channels for a mixture
 
 so p(S) = P_g(V) E_g[w_S | V]. H = E[-log2 p(S)] is averaged over drawn stimuli.
 
@@ -141,12 +146,10 @@ def _log_p(S, m, sigma, mu_c, sigma_c, e_base, e_max, lam, x, log_w,
                        n_chains, rho, n_moves, max_levels)
     far_in, near_out = extremes(z)
     inside = far_in - near_out <= 0
-    lo = (_theta(far_in, e_base, e_max) - mu_c) / sigma_c
     # theta(+inf) is E_base + E_max, but with no receptor outside S the window
     # has no upper end at all.
-    hi = torch.where(torch.isinf(near_out), math.inf,
-                     (_theta(near_out, e_base, e_max) - mu_c) / sigma_c)
-    w = torch.where(lo > 0, _Phi(-lo) - _Phi(-hi), _Phi(hi) - _Phi(lo))
+    t_hi = torch.where(torch.isinf(near_out), math.inf, _theta(near_out, e_base, e_max))
+    w = _window(_theta(far_in, e_base, e_max), t_hi, mu_c, sigma_c)
     return log_P + torch.log((w * inside).sum(1) / inside.sum(1))
 
 
@@ -156,6 +159,41 @@ def _theta(a, e_base, e_max):
 
 def _Phi(z):
     return torch.special.ndtr(z)
+
+
+def _channel_mean(f, mu_c, sigma_c, shape, chunk_elems=2 ** 24):
+    """Mean over the K channels of f(mu, sigma), mu and sigma broadcast on a last axis.
+
+    Chunked over channels so a (..., K) tensor never exceeds chunk_elems.
+    """
+    K = mu_c.numel()
+    step = max(1, chunk_elems // max(1, math.prod(shape)))
+    total = 0.0
+    for k in range(0, K, step):
+        total = total + f(mu_c[k:k + step], sigma_c[k:k + step]).sum(-1)
+    return total / K
+
+
+def _window(t_lo, t_hi, mu_c, sigma_c):
+    """P(t_lo < s < t_hi). Upper tails are differenced when the window is above
+    the channel mean, so small windows far out keep their precision."""
+    def f(mu, sig):
+        lo = (t_lo[..., None] - mu) / sig
+        hi = (t_hi[..., None] - mu) / sig
+        return torch.where(lo > 0, _Phi(-lo) - _Phi(-hi), _Phi(hi) - _Phi(lo))
+    return _channel_mean(f, mu_c, sigma_c, t_lo.shape)
+
+
+def _cdf(t, mu_c, sigma_c):
+    """P(s < t)."""
+    return _channel_mean(lambda mu, sig: _Phi((t[..., None] - mu) / sig),
+                         mu_c, sigma_c, t.shape)
+
+
+def _sample_s(mu_c, sigma_c, shape):
+    """s drawn from the channel mixture: a channel uniformly, then its Gaussian."""
+    k = torch.randint(mu_c.numel(), shape, device=mu_c.device)
+    return mu_c[k] + sigma_c[k] * torch.randn(shape, dtype=mu_c.dtype, device=mu_c.device)
 
 
 def _setup(u, m, w, device):
@@ -168,6 +206,13 @@ def _setup(u, m, w, device):
         assert torch.allclose(w.sum(1), torch.ones_like(w[:, 0])), "rows of w must sum to 1"
         log_w = torch.log(w)                                              # -inf off-support
     return x, m, log_w, device
+
+
+def _as_tensors(x, sigma, mu_c, sigma_c):
+    """sigma as a scalar or (D,) tensor, the channels as (K,) tensors, K >= 1."""
+    def t(v):
+        return torch.as_tensor(v, dtype=x.dtype, device=x.device)
+    return t(sigma), t(mu_c).reshape(-1), t(sigma_c).reshape(-1)
 
 
 def _summary(name, surprisal):
@@ -187,11 +232,12 @@ def exact_codeword_entropy(u, m, sigma, mu_c, sigma_c, e_base, e_max, lam, w=Non
     summing to 1. w=None means homomers, one receptor per gene.
     """
     x, m, log_w, device = _setup(u, m, w, device)
+    sigma, mu_c, sigma_c = _as_tensors(x, sigma, mu_c, sigma_c)
     surprisal = []
     for start in range(0, n_samples, batch):
         C = min(batch, n_samples - start)
         l = m + sigma * torch.randn(C, x.shape[1], dtype=x.dtype, device=device)
-        s = mu_c + sigma_c * torch.randn(C, 1, dtype=x.dtype, device=device)
+        s = _sample_s(mu_c, sigma_c, (C, 1))
         S = _theta(_mismatch(l, x, log_w, lam), e_base, e_max) < s
         log_p = _log_p(S, m, sigma, mu_c, sigma_c, e_base, e_max, lam, x, log_w,
                        n_chains, rho, n_moves, max_levels)
@@ -208,18 +254,19 @@ def exact_entropy_given_ligand(u, m, sigma, mu_c, sigma_c, e_base, e_max, lam, w
     lowest fire when theta_(k) < s < theta_(k+1), so the codeword takes R+1
     values with probabilities
 
-        P(k | l) = Phi((theta_(k+1) - mu_c)/sigma_c) - Phi((theta_(k) - mu_c)/sigma_c)
+        P(k | l) = F(theta_(k+1)) - F(theta_(k)),   F the cumulative distribution of s
 
     with theta_(0) = -inf and theta_(R+1) = +inf. Their entropy is exact; only the
     average over l is Monte Carlo. I(Y; l) = H(Y) - H(Y | l).
     """
     x, m, log_w, device = _setup(u, m, w, device)
+    sigma, mu_c, sigma_c = _as_tensors(x, sigma, mu_c, sigma_c)
     out = []
     for start in range(0, n_samples, batch):
         C = min(batch, n_samples - start)
         l = m + sigma * torch.randn(C, x.shape[1], dtype=x.dtype, device=device)
         t = _theta(_mismatch(l, x, log_w, lam), e_base, e_max).sort(-1).values
-        F = _Phi((t - mu_c) / sigma_c)
+        F = _cdf(t, mu_c, sigma_c)
         F = torch.cat([torch.zeros_like(F[:, :1]), F, torch.ones_like(F[:, :1])], -1)
         p = F.diff(dim=-1).clamp(min=0)
         out.append(-torch.xlogy(p, p).sum(-1) / math.log(2))
@@ -244,11 +291,12 @@ def exact_entropy_given_concentration(u, m, sigma, mu_c, sigma_c, e_base, e_max,
     I(Y; s) = H(Y) - H(Y | s).
     """
     x, m, log_w, device = _setup(u, m, w, device)
+    sigma, mu_c, sigma_c = _as_tensors(x, sigma, mu_c, sigma_c)
     surprisal = []
     for start in range(0, n_samples, batch):
         C = min(batch, n_samples - start)
         l = m + sigma * torch.randn(C, x.shape[1], dtype=x.dtype, device=device)
-        s = mu_c + sigma_c * torch.randn(C, dtype=x.dtype, device=device)
+        s = _sample_s(mu_c, sigma_c, (C,))
         z_dem = (e_base + e_max - s) / e_max                    # demand, fires iff K > z
         free = (z_dem > 0) & (z_dem < 1)
         log_p = torch.zeros(C, dtype=x.dtype, device=device)

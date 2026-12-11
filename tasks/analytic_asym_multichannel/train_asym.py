@@ -15,12 +15,12 @@ at nu(R).
 
 Trains only. Measure with test_exact.py.
 
-    python -m tasks.asym_multichannel_analytic.train_asym --dry_run
+    python -m tasks.analytic_asym_multichannel.train_asym --dry_run
 """
 import argparse
 
-from tasks.asym_multichannel_analytic import _common as C
-from tasks.asym_multichannel_analytic import theory_gen as G
+from tasks.analytic_asym_multichannel import _common as C
+from tasks.analytic_asym_multichannel import theory_gen as G
 
 K_STRONG, RATIO = 4, 0.1
 D_EFF_GEOMETRIC = 4.0

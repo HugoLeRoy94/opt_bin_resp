@@ -1,4 +1,4 @@
-"""Shared settings of the asym_multichannel_analytic training scripts.
+"""Shared settings of the analytic_asym_multichannel training scripts.
 
 Everything not under test is copied from analytic_baseline/train_sweep_R.py, so
 the closed form of homomer_array_mi_v3.tex applies unchanged: one Gaussian
@@ -11,7 +11,7 @@ from train.batching import suggest
 from train.config import sweep
 from train.sweep import Sweep
 
-GOAL = "asym_multichannel_analytic"
+GOAL = "analytic_asym_multichannel"
 LN10 = T.LN10
 D = 8
 LAMBDA = 4.0

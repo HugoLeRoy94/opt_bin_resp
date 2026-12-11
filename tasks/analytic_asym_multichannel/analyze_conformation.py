@@ -16,7 +16,7 @@ point, averaged over worlds:
   cv(1/var)  spread of 1/(u^T Sigma u) over receptors, the mean-field error (sect. 4)
   d_span     participation ratio of sum_r u_r u_r^T, how many directions are used
 
-    python -m tasks.asym_multichannel_analytic.analyze_conformation
+    python -m tasks.analytic_asym_multichannel.analyze_conformation
 """
 import argparse
 from pathlib import Path
@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 from tasks._lib.measure import _exact_inputs
-from tasks.asym_multichannel_analytic import theory_gen as G
+from tasks.analytic_asym_multichannel import theory_gen as G
 from train.io import find_sweeps, is_finished, load_config
 
 
@@ -65,7 +65,7 @@ def conformation(run_dir):
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data_root", default="data/asym_multichannel_analytic")
+    p.add_argument("--data_root", default="data/analytic_asym_multichannel")
     p.add_argument("--prefix", nargs="+", default=["asym_R", "multichannel_R"])
     a = p.parse_args()
     pd.set_option("display.width", 200, "display.max_rows", 500)

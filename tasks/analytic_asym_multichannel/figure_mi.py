@@ -1,5 +1,5 @@
 # %%
-"""asym_multichannel_analytic: measured MI against the closed form at the generalized nu.
+"""analytic_asym_multichannel: measured MI against the closed form at the generalized nu.
 
 Reference: ../doc/theory/analytic/draft/generalized_nu_part1.md.
 Measured: test_exact (entropy_exact), mean and 1 sd across independent worlds.
@@ -10,8 +10,8 @@ import numpy as np
 
 from analysis.load import across_replicates, runs
 from tasks._lib import theory as T
-from tasks.asym_multichannel_analytic import _common as C
-from tasks.asym_multichannel_analytic import theory_gen as G
+from tasks.analytic_asym_multichannel import _common as C
+from tasks.analytic_asym_multichannel import theory_gen as G
 
 EXACT = "entropy_exact"
 SERIES = ["#257de0", "#f47230", "#00b894"]     # categorical slots 1 to 3

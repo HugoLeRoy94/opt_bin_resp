@@ -13,15 +13,15 @@ theory predicts the MI of the baseline at that nu whatever f_b and eta.
 
 Trains only. Measure with test_exact.py.
 
-    python -m tasks.asym_multichannel_analytic.train_multichannel --dry_run
+    python -m tasks.analytic_asym_multichannel.train_multichannel --dry_run
 """
 import argparse
 import math
 
 import numpy as np
 
-from tasks.asym_multichannel_analytic import _common as C
-from tasks.asym_multichannel_analytic import theory_gen as G
+from tasks.analytic_asym_multichannel import _common as C
+from tasks.analytic_asym_multichannel import theory_gen as G
 
 F_B_DEFAULT = [0.0, 0.5, 0.9]
 ETA = 1.0

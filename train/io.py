@@ -72,7 +72,7 @@ def _run_rel_path(config, axes, run_timestamp):
             label = (str(counts[0]) if counts and len(set(counts)) == 1
                      else "-".join(map(str, counts)))
             parts.append(f"receptors_per_cell_{label}")
-        elif name not in _UNNAMEABLE:
+        elif name not in _UNNAMEABLE and not isinstance(getattr(config, name), (list, tuple)):
             parts.append(f"{name}_{getattr(config, name)}")
     parts.append(f"run_{run_timestamp}")
     return os.path.join(*parts)

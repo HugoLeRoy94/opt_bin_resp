@@ -60,7 +60,9 @@ Each of the $L$ ligands gets a family, uniformly or with probabilities
 $\mathbf v_f$ by `distribution_type`:
 `gaussian` $\mathcal N(\mathbf v_f, \sigma_{\rm sh}^2 I_D)$, `uniform` uniform in the ball of
 radius $\sigma_{\rm sh}$, `shell` uniform direction with radius uniform in $[0, \sigma_{\rm sh}]$.
-$\sigma_{\rm sh}$ = `family_spread`. Buffers `ligand_family_assignments`, `ligand_latent` $(L, D)$.
+$\sigma_{\rm sh}$ = `family_spread`. A tuple of $D$ values gives `gaussian` a per-coordinate
+spread, $\mathcal N(\mathbf v_f, {\rm diag}(\sigma_{{\rm sh},i}^2))$, other types reject it.
+Buffers `ligand_family_assignments`, `ligand_latent` $(L, D)$.
 
 **1.3 Presence sampler.** `LigandEnvironment._sample_masks`. Ligands are split into
 $K_s$ blocks by a permutation seeded with $131071\,L + K_s$, so the partition depends

@@ -122,7 +122,9 @@ class LigandEnvironment(nn.Module):
             n_ligands: Size of the fixed ligand pool.
             observation_noise_sigma: Observation noise magnitude.
             latent_dim: Dimensionality of the chemical latent space.
-            family_spread: Fixed spatial spread of ligand families.
+            family_spread: Fixed spatial spread of ligand families. A sequence of
+                           latent_dim values gives a per-coordinate spread
+                           (diagonal covariance), gaussian clouds only.
             distribution_type: 'gaussian' or 'uniform'.
             avg_family_distance: Target average Euclidean distance between families.
             n_presence_blocks: K source blocks (deterministic partition from
@@ -232,6 +234,12 @@ class LigandEnvironment(nn.Module):
         if distribution_type not in ['gaussian', 'uniform', 'shell']:
             raise ValueError("distribution_type must be 'gaussian', 'uniform', or 'shell'")
         self.distribution_type = distribution_type
+        if isinstance(family_spread, (list, tuple)):
+            # Per-coordinate spread: a diagonal covariance, Gaussian clouds only.
+            if distribution_type != 'gaussian' or len(family_spread) != latent_dim:
+                raise ValueError("a per-coordinate family_spread needs distribution_type "
+                                 f"'gaussian' and {latent_dim} entries")
+            self.family_spread = tuple(float(v) for v in family_spread)
 
         # 1. Inject the Concentration Strategy
         self.concentration_model = conc_model
@@ -336,7 +344,9 @@ class LigandEnvironment(nn.Module):
         torch.random.fork_rng().
         """
         if self.distribution_type == 'gaussian':
-            return dist.Normal(loc=centers, scale=self.family_spread).rsample()
+            scale = torch.as_tensor(self.family_spread, dtype=centers.dtype,
+                                    device=centers.device)
+            return dist.Normal(loc=centers, scale=scale).rsample()
         if self.distribution_type == 'uniform':
             return UniformNBall(loc=centers, radius=self.family_spread,
                                 dim=self.latent_dim).rsample()

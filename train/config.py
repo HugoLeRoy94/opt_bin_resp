@@ -28,7 +28,7 @@ class Config:
     n_families: int
     n_ligands: int
     latent_dim: int
-    family_spread: float
+    family_spread: Union[float, Tuple[float, ...]]   # tuple: per-coordinate (gaussian)
     average_family_distance: float
     distribution_type: str                     # "gaussian", "uniform" or "shell"
     observation_noise_sigma: float
